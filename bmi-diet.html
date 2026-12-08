@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BMI and Diet Planner</title>
+<meta name="claude:search" content="A BMI calculator and diet planner. Enter height, weight, age, sex and activity level to see your BMI, healthy weight range, daily calorie target and a sample one-day meal plan for losing, maintaining or gaining weight, with vegetarian and non-vegetarian options. Looks like a clean health tracker with a colour scale gauge.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#eef3ef;--card:#fbfdfb;--ink:#16302b;--mute:#5b7069;--line:#cfdcd5;--accent:#1f7a5c;--accent-ink:#fff;
+--under:#4a8fc7;--ok:#1f7a5c;--over:#d49a1f;--obese:#c4553b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1c19;--card:#16282a;--ink:#e6f1ec;--mute:#93aaa2;--line:#2a403c;--accent:#4fc59b;--accent-ink:#0b1a16;--under:#6fb0e6;--ok:#4fc59b;--over:#e6b34a;--obese:#e27a60;color-scheme:dark}}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:920px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:clamp(2rem,6vw,3.2rem);line-height:1.05;margin:0 0 8px;font-weight:800;letter-spacing:-.02em}
+.lead{color:var(--mute);margin:0 0 26px;max-width:56ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+@media(min-width:760px){.grid{grid-template-columns:minmax(0,340px) minmax(0,1fr);align-items:start}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+label{display:block;font-weight:600;margin:0 0 6px}
+.field{margin-bottom:14px}
+input[type=number],select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;font:inherit;padding:9px 6px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.go{width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);cursor:pointer;margin-top:4px}
+.err{color:var(--obese);min-height:1.4em;margin:8px 0 0;font-size:.92rem}
+.empty{color:var(--mute);padding:30px 6px}
+.big{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.bmi{font-size:clamp(3.4rem,12vw,5.4rem);font-weight:800;line-height:1;letter-spacing:-.03em}
+.cat{font-size:1.4rem;font-weight:600}
+.gauge{position:relative;margin:26px 0 8px;height:16px;border-radius:8px;overflow:hidden;display:flex}
+.gauge i{display:block;height:100%}
+.pin{position:absolute;top:-8px;width:4px;height:32px;background:var(--ink);border-radius:2px;left:0;transition:left .9s cubic-bezier(.2,.8,.2,1);transform:translateX(-50%)}
+.ticks{display:flex;justify-content:space-between;color:var(--mute);font-size:.8rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:22px 0}
+.stat{border-left:3px solid var(--accent);padding:2px 0 2px 12px}
+.stat b{display:block;font-size:1.35rem}.stat span{color:var(--mute);font-size:.9rem}
+h2{font-size:1.35rem;margin:26px 0 8px}
+.meals{list-style:none;margin:0;padding:0}
+.meals li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.meals strong{color:var(--accent)}
+ul.tips{margin:8px 0 0;padding-left:20px}
+.note{color:var(--mute);font-size:.85rem;margin-top:22px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Know your BMI.<br>Get a plan that fits.</h1>
+<p class="lead">Enter your details to see your BMI, a healthy weight range and a sample day of eating to lose, maintain or gain weight.</p>
+
+<div class="grid">
+<section class="panel" aria-label="Your details">
+<div class="field"><label id="ul">Units</label>
+<div class="seg" role="group" aria-labelledby="ul"><button type="button" id="uM" aria-pressed="true">Metric (kg, cm)</button><button type="button" id="uI" aria-pressed="false">Imperial (lb, ft)</button></div></div>
+
+<div class="row">
+<div class="field"><label for="age">Age</label><input id="age" type="number" min="15" max="100" inputmode="numeric" placeholder="25"></div>
+<div class="field"><label for="sex">Sex</label><select id="sex"><option value="m">Male</option><option value="f">Female</option></select></div>
+</div>
+
+<div class="field"><label for="wt" id="wl">Weight (kg)</label><input id="wt" type="number" min="1" step="0.1" inputmode="decimal" placeholder="70"></div>
+
+<div class="field" id="hM"><label for="cm">Height (cm)</label><input id="cm" type="number" min="1" step="0.1" inputmode="decimal" placeholder="170"></div>
+<div class="row" id="hI" hidden>
+<div class="field"><label for="ft">Height (ft)</label><input id="ft" type="number" min="0" inputmode="numeric" placeholder="5"></div>
+<div class="field"><label for="inch">Inches</label><input id="inch" type="number" min="0" max="11" step="0.1" inputmode="decimal" placeholder="7"></div>
+</div>
+
+<div class="field"><label for="act">Activity level</label>
+<select id="act"><option value="1.2">Mostly sitting</option><option value="1.375" selected>Light exercise 1–3 days a week</option><option value="1.55">Moderate exercise 3–5 days a week</option><option value="1.725">Hard exercise 6–7 days a week</option></select></div>
+
+<div class="field"><label for="goal">Goal</label>
+<select id="goal"><option value="auto" selected>Suggest for me</option><option value="lose">Lose weight</option><option value="maintain">Maintain weight</option><option value="gain">Gain weight</option></select></div>
+
+<div class="field"><label id="dl">Diet</label>
+<div class="seg" role="group" aria-labelledby="dl"><button type="button" id="dV" aria-pressed="true">Vegetarian</button><button type="button" id="dN" aria-pressed="false">Non-vegetarian</button></div></div>
+
+<button class="go" id="calc" type="button">Calculate and get plan</button>
+<p class="err" id="err" role="alert"></p>
+</section>
+
+<section class="panel" aria-live="polite" id="out">
+<p class="empty">Your results will appear here.</p>
+</section>
+</div>
+
+<p class="note">This tool gives general guidance only. BMI does not measure body fat or muscle, and calorie needs vary from person to person. If you are pregnant, under 18, or have a medical condition, check with a doctor or registered dietitian before changing your diet.</p>
+</main>
+
+<script>
+(function(){
+var imperial=false,veg=true;
+var $=function(id){return document.getElementById(id)};
+
+function setUnits(i){
+  imperial=i;
+  $('uM').setAttribute('aria-pressed',!i);$('uI').setAttribute('aria-pressed',i);
+  $('wl').textContent=i?'Weight (lb)':'Weight (kg)';
+  $('wt').placeholder=i?'154':'70';
+  $('hM').hidden=i;$('hI').hidden=!i;
+}
+function setDiet(v){veg=v;$('dV').setAttribute('aria-pressed',v);$('dN').setAttribute('aria-pressed',!v);if($('out').dataset.done)calc()}
+$('uM').onclick=function(){setUnits(false)};
+$('uI').onclick=function(){setUnits(true)};
+$('dV').onclick=function(){setDiet(true)};
+$('dN').onclick=function(){setDiet(false)};
+$('calc').onclick=calc;
+
+var PLANS={
+ lose:{
+  v:[['Breakfast','Vegetable poha or 2 besan chillas with mint chutney, plus a cup of tea without sugar'],
+     ['Lunch','2 rotis, a bowl of dal, a large plate of salad and a small bowl of sabzi'],
+     ['Snack','Roasted chana or a fruit with a glass of buttermilk'],
+     ['Dinner','Paneer or tofu bhurji with sautéed vegetables and 1 roti, or a moong dal soup']],
+  n:[['Breakfast','2 egg omelette with vegetables and 1 slice of whole wheat toast'],
+     ['Lunch','Grilled chicken or fish, a bowl of dal, salad and 1 roti or a small portion of rice'],
+     ['Snack','A boiled egg or roasted chana with green tea'],
+     ['Dinner','Chicken or egg curry (light on oil) with sautéed vegetables and 1 roti']],
+  tips:['Aim for a steady loss of 0.25–0.5 kg per week.','Fill half your plate with vegetables and keep sugary drinks and fried snacks occasional.','Drink water before meals and walk 30 minutes a day.']},
+ maintain:{
+  v:[['Breakfast','Vegetable upma or 2 parathas with curd and a fruit'],
+     ['Lunch','2–3 rotis or a cup of rice, dal, sabzi, salad and curd'],
+     ['Snack','Handful of nuts and a fruit, or sprouts chaat'],
+     ['Dinner','Paneer or rajma with 2 rotis, vegetables and a salad']],
+  n:[['Breakfast','2 eggs, whole wheat toast and a fruit'],
+     ['Lunch','Rice or 2–3 rotis, dal, chicken or fish curry, salad and curd'],
+     ['Snack','Handful of nuts and a fruit, or a glass of milk'],
+     ['Dinner','Chicken or egg curry with 2 rotis, vegetables and a salad']],
+  tips:['Keep your weight within the healthy range by matching what you eat to how active you are.','Include protein at every meal and vary your vegetables through the week.','Weigh yourself once a week at the same time of day.']},
+ gain:{
+  v:[['Breakfast','2 stuffed paratha with butter and curd, a banana milkshake with nuts'],
+     ['Lunch','A big bowl of rice, 2 rotis, dal with ghee, paneer sabzi and curd'],
+     ['Snack','Peanut butter sandwich or a handful of dry fruits with a glass of full-fat milk'],
+     ['Dinner','Rajma or chole with rice, 2 rotis and a bowl of kheer or a fruit']],
+  n:[['Breakfast','3 egg omelette with 2 toasts and butter, plus a banana shake'],
+     ['Lunch','A big bowl of rice, 2 rotis, dal, chicken or fish curry and curd'],
+     ['Snack','Peanut butter sandwich or nuts with a glass of full-fat milk'],
+     ['Dinner','Chicken or egg curry with rice, 2 rotis and a fruit']],
+  tips:['Aim for a gain of 0.25–0.5 kg per week; eat 5–6 times a day if big meals feel heavy.','Add calorie-dense foods such as nuts, ghee, milk, banana and peanut butter.','Do strength training 3 days a week so extra calories build muscle.']}
+};
+
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+
+function calc(){
+  var err=$('err');err.textContent='';
+  var age=parseFloat($('age').value),w=parseFloat($('wt').value),h;
+  if(imperial){h=(parseFloat($('ft').value)||0)*30.48+(parseFloat($('inch').value)||0)*2.54;w=w*0.45359237}
+  else h=parseFloat($('cm').value);
+  if(!(age>=15&&age<=100)){err.textContent='Enter an age between 15 and 100.';return}
+  if(!(w>=20&&w<=400)){err.textContent='Enter a realistic weight.';return}
+  if(!(h>=100&&h<=250)){err.textContent='Enter a height between 100 and 250 cm (or about 3 ft 3 in to 8 ft 2 in).';return}
+  var m=h/100,bmi=w/(m*m);
+  var cat,col;
+  if(bmi<18.5){cat='Underweight';col='var(--under)'}
+  else if(bmi<25){cat='Healthy weight';col='var(--ok)'}
+  else if(bmi<30){cat='Overweight';col='var(--over)'}
+  else{cat='Obese';col='var(--obese)'}
+  var goal=$('goal').value;
+  if(goal==='auto')goal=bmi<18.5?'gain':(bmi<25?'maintain':'lose');
+  var sex=$('sex').value;
+  var bmr=10*w+6.25*h-5*age+(sex==='m'?5:-161);
+  var tdee=bmr*parseFloat($('act').value);
+  var target=goal==='lose'?tdee-500:goal==='gain'?tdee+400:tdee;
+  var floor=sex==='m'?1500:1200;
+  if(target<floor)target=floor;
+  var protein=Math.round(w*(goal==='lose'?1.6:goal==='gain'?1.8:1.2));
+  var lo=18.5*m*m,hi=24.9*m*m;
+  var f=function(kg){return imperial?Math.round(kg/0.45359237)+' lb':kg.toFixed(1)+' kg'};
+  var diff='';
+  if(bmi<18.5)diff='Gain about '+f(lo-w)+' to reach the healthy range.';
+  else if(bmi>=25)diff='Lose about '+f(w-hi)+' to reach the healthy range.';
+  else diff='You are within the healthy range.';
+  var plan=PLANS[goal],meals=plan[veg?'v':'n'];
+  var goalName={lose:'Weight loss',maintain:'Weight maintenance',gain:'Weight gain'}[goal];
+
+  // gauge: 15 to 40 BMI mapped across the bar
+  var min=15,max=40,pos=Math.max(0,Math.min(100,(bmi-min)/(max-min)*100));
+  var seg=[[18.5-min,'var(--under)'],[25-18.5,'var(--ok)'],[30-25,'var(--over)'],[max-30,'var(--obese)']]
+    .map(function(s){return '<i style="width:'+(s[0]/(max-min)*100)+'%;background:'+s[1]+'"></i>'}).join('');
+
+  var html='<div class="big"><span class="bmi">'+bmi.toFixed(1)+'</span><span class="cat" style="color:'+col+'">'+cat+'</span></div>'+
+  '<div class="gauge" role="img" aria-label="BMI scale from 15 to 40">'+seg+'<span class="pin" id="pin"></span></div>'+
+  '<div class="ticks"><span>15</span><span>18.5</span><span>25</span><span>30</span><span>40</span></div>'+
+  '<div class="stats">'+
+  '<div class="stat"><b>'+f(lo)+' – '+f(hi)+'</b><span>Healthy weight for your height</span></div>'+
+  '<div class="stat"><b>'+Math.round(target/10)*10+' kcal</b><span>Daily target for '+goalName.toLowerCase()+'</span></div>'+
+  '<div class="stat"><b>'+protein+' g</b><span>Protein per day</span></div></div>'+
+  '<p>'+esc(diff)+'</p>'+
+  '<h2>'+goalName+' plan: one sample day</h2>'+
+  '<ul class="meals">'+meals.map(function(x){return '<li><strong>'+x[0]+'</strong><span>'+esc(x[1])+'</span></li>'}).join('')+'</ul>'+
+  '<h2>Tips</h2><ul class="tips">'+plan.tips.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul>';
+
+  var out=$('out');out.innerHTML=html;out.dataset.done='1';
+  requestAnimationFrame(function(){requestAnimationFrame(function(){var p=$('pin');if(p)p.style.left=pos+'%'})});
+  if(window.innerWidth<760)out.scrollIntoView({behavior:'smooth',block:'start'});
+}
+})();
+</script>
+</body>
+</html>
